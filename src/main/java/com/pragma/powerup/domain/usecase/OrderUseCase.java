@@ -35,7 +35,7 @@ public class OrderUseCase implements IOrderServicePort {
         order.initializeNewOrder(userId, LocalDateTime.now());
         Order saveOrder = orderPersistencePort.saveOrder(order);
         User client = externalServicesPort.getUserById(order.getIdClient());
-        saveOrderTrace(saveOrder, client, null, "NONE", OrderStatus.PENDING.getDbValue());
+        saveOrderTrace(saveOrder, client.getEmail(), null, null, "NONE", OrderStatus.PENDING.getDbValue());
     }
 
     @Override
@@ -149,20 +149,20 @@ public class OrderUseCase implements IOrderServicePort {
     }
 
     private void registerStatusChangeTrace(Order order, OrderStatus oldStatus, OrderStatus newStatus) {
+        Long employeeId = getUserIdFromToken();
         User client = externalServicesPort.getUserById(order.getIdClient());
-        User employee = externalServicesPort.getUserById(getUserIdFromToken());
-        saveOrderTrace(order, client, employee, oldStatus.getDbValue(), newStatus.getDbValue());
+        User employee = externalServicesPort.getUserById(employeeId);
+        saveOrderTrace(order, client.getEmail(), employeeId, employee.getEmail(),
+                oldStatus.getDbValue(), newStatus.getDbValue());
     }
 
-    public void saveOrderTrace(Order order, User client, User employee, String lastStatus, String newStatus) {
-        Long employeeId = (employee != null) ? employee.getId() : null;
-        String employeeEmail = (employee != null) ? employee.getEmail() : null;
-
+    private void saveOrderTrace(Order order, String clientEmail, Long employeeId, String employeeEmail,
+                                String lastStatus, String newStatus) {
         Traceability traceModel = Traceability.builder()
                 .restaurantId(order.getIdRestaurant())
                 .orderId(order.getId())
-                .clientId(client.getId())
-                .clientEmail(client.getEmail())
+                .clientId(order.getIdClient())
+                .clientEmail(clientEmail)
                 .date(LocalDateTime.now())
                 .lastStatus(lastStatus)
                 .newStatus(newStatus)
