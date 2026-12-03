@@ -452,6 +452,31 @@ class OrderUseCaseTest {
     }
 
     @Test
+    @DisplayName("Debería registrar la traza de cancelación con el id del cliente del pedido y sin empleado")
+    void transitionToCanceled_RegistersTraceWithoutEmployee() {
+        testOrder.setStatus(OrderStatus.PENDING);
+
+        when(orderPersistencePort.getOrderById(ORDER_ID)).thenReturn(Optional.of(testOrder));
+        when(tokenPort.getUserId()).thenReturn(CLIENT_ID);
+        when(externalServicesPort.getUserById(CLIENT_ID)).thenReturn(userWithoutId("cliente@test.com"));
+
+        orderUseCase.transitionToCanceled(ORDER_ID);
+
+        ArgumentCaptor<Traceability> traceCaptor = ArgumentCaptor.forClass(Traceability.class);
+        verify(externalServicesPort).saveOrderTrace(traceCaptor.capture());
+
+        Traceability trace = traceCaptor.getValue();
+        assertEquals(RESTAURANT_ID, trace.getRestaurantId());
+        assertEquals(ORDER_ID, trace.getOrderId());
+        assertEquals(CLIENT_ID, trace.getClientId());
+        assertEquals("cliente@test.com", trace.getClientEmail());
+        assertNull(trace.getEmployeeId());
+        assertNull(trace.getEmployeeEmail());
+        assertEquals(OrderStatus.PENDING.getDbValue(), trace.getLastStatus());
+        assertEquals(OrderStatus.CANCELED.getDbValue(), trace.getNewStatus());
+    }
+
+    @Test
     @DisplayName("Debería lanzar ClientIsNotOrderOwnerException si el cliente no es el dueño")
     void transitionToCanceled_ThrowsNotOwner() {
         Long anotherClientId = 999L;
