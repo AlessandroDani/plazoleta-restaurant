@@ -7,6 +7,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -352,18 +354,34 @@ class OrderUseCaseTest {
         verify(externalServicesPort, never()).saveOrderTrace(any(Traceability.class));
     }
 
-    @Test
-    @DisplayName("Debería lanzar OrderNotInReadyStatusException si el estado no es LISTO (aún con PIN correcto)")
-    void transitionToDelivered_ThrowsNotInReady() {
-        testOrder.setStatus(OrderStatus.IN_PREPARATION);
-        testOrder.setSecurityPin(SECURITY_PIN);
+    @ParameterizedTest(name = "Debería lanzar OrderNotInReadyStatusException al entregar un pedido en estado {0} (aún sin PIN)")
+    @EnumSource(value = OrderStatus.class, names = {"PENDING", "IN_PREPARATION", "CANCELED"})
+    void transitionToDelivered_ThrowsNotInReady_WhenOrderHasNoPinYet(OrderStatus status) {
+        testOrder.setStatus(status);
+        testOrder.setSecurityPin(null);
 
         when(orderPersistencePort.getOrderById(ORDER_ID)).thenReturn(Optional.of(testOrder));
         when(tokenPort.getUserId()).thenReturn(EMPLOYEE_ID);
-
         when(restaurantEmployeePersistencePort.getEmployee(EMPLOYEE_ID)).thenReturn(Optional.of(testEmployee));
 
         assertThrows(OrderNotInReadyStatusException.class, () -> orderUseCase.transitionToDelivered(ORDER_ID, SECURITY_PIN));
+
+        verify(orderPersistencePort, never()).saveOrder(any(Order.class));
+        verify(externalServicesPort, never()).saveOrderTrace(any(Traceability.class));
+    }
+
+    @Test
+    @DisplayName("Debería validar el estado antes que el PIN: un pedido ya ENTREGADO responde que no está LISTO aunque el PIN sea incorrecto")
+    void transitionToDelivered_AlreadyDeliveredWithIncorrectPin_ThrowsNotInReady() {
+        testOrder.setStatus(OrderStatus.DELIVERED);
+        testOrder.setSecurityPin(SECURITY_PIN);
+        int incorrectPin = 9999;
+
+        when(orderPersistencePort.getOrderById(ORDER_ID)).thenReturn(Optional.of(testOrder));
+        when(tokenPort.getUserId()).thenReturn(EMPLOYEE_ID);
+        when(restaurantEmployeePersistencePort.getEmployee(EMPLOYEE_ID)).thenReturn(Optional.of(testEmployee));
+
+        assertThrows(OrderNotInReadyStatusException.class, () -> orderUseCase.transitionToDelivered(ORDER_ID, incorrectPin));
 
         verify(orderPersistencePort, never()).saveOrder(any(Order.class));
     }

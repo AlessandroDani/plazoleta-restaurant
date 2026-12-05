@@ -4,6 +4,7 @@ import com.pragma.powerup.domain.exception.*;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 
 public class Order {
     private Long id;
@@ -181,11 +182,11 @@ public class Order {
     }
 
     public void assignToDelivered(Integer securityPin) {
-        if (!this.securityPin.equals(securityPin)) {
-            throw new OrderHasIncorrectPinException();
-        }
-        if (!this.status.equals(OrderStatus.READY)) {
+        if (this.status != OrderStatus.READY) {
             throw new OrderNotInReadyStatusException();
+        }
+        if (!Objects.equals(this.securityPin, securityPin)) {
+            throw new OrderHasIncorrectPinException();
         }
         this.status = OrderStatus.DELIVERED;
     }
