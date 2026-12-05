@@ -124,6 +124,45 @@ class OrderUseCaseTest {
     }
 
     @Test
+    @DisplayName("Debería registrar la traza de creación con el id del cliente del pedido y sin empleado")
+    void saveOrder_RegistersCreationTraceWithoutEmployee() {
+        OrderPlate op1 = new OrderPlate();
+        op1.setIdPlate(PLATE_ID_1);
+        op1.setQuantity(1);
+
+        Order localTestOrder = Order.builder()
+                .idRestaurant(RESTAURANT_ID)
+                .plates(List.of(op1))
+                .build();
+
+        when(tokenPort.getUserId()).thenReturn(CLIENT_ID);
+        when(restaurantPersistencePort.getRestaurantById(RESTAURANT_ID)).thenReturn(Optional.of(testRestaurant));
+        when(orderPersistencePort.hasActiveOrder(CLIENT_ID)).thenReturn(false);
+        when(platePersistencePort.getPlatesIdsByRestaurant(RESTAURANT_ID)).thenReturn(List.of(PLATE_ID_1));
+        when(orderPersistencePort.saveOrder(any(Order.class))).thenAnswer(invocation -> {
+            Order saved = invocation.getArgument(0);
+            saved.setId(ORDER_ID);
+            return saved;
+        });
+        when(externalServicesPort.getUserById(CLIENT_ID)).thenReturn(userWithoutId("cliente@test.com"));
+
+        orderUseCase.saveOrder(localTestOrder);
+
+        ArgumentCaptor<Traceability> traceCaptor = ArgumentCaptor.forClass(Traceability.class);
+        verify(externalServicesPort).saveOrderTrace(traceCaptor.capture());
+
+        Traceability trace = traceCaptor.getValue();
+        assertEquals(RESTAURANT_ID, trace.getRestaurantId());
+        assertEquals(ORDER_ID, trace.getOrderId());
+        assertEquals(CLIENT_ID, trace.getClientId());
+        assertEquals("cliente@test.com", trace.getClientEmail());
+        assertNull(trace.getEmployeeId());
+        assertNull(trace.getEmployeeEmail());
+        assertEquals("NONE", trace.getLastStatus());
+        assertEquals(OrderStatus.PENDING.getDbValue(), trace.getNewStatus());
+    }
+
+    @Test
     @DisplayName("Debería lanzar RestaurantNotExistException si el restaurante no existe")
     void saveOrder_ThrowsRestaurantNotExistException() {
         Long nonExistentRestaurantId = 99L;
@@ -247,6 +286,33 @@ class OrderUseCaseTest {
         assertEquals(EMPLOYEE_ID, savedOrder.getIdChef());
 
         verify(externalServicesPort, times(1)).saveOrderTrace(any(Traceability.class));
+    }
+
+    @Test
+    @DisplayName("Debería registrar la traza del cambio de estado con el id del cliente del pedido y el id del empleado del token")
+    void transitionToPreparation_RegistersTraceWithIdsFromOrderAndToken() {
+        testOrder.setStatus(OrderStatus.PENDING);
+
+        when(orderPersistencePort.getOrderById(ORDER_ID)).thenReturn(Optional.of(testOrder));
+        when(tokenPort.getUserId()).thenReturn(EMPLOYEE_ID);
+        when(restaurantEmployeePersistencePort.getEmployee(EMPLOYEE_ID)).thenReturn(Optional.of(testEmployee));
+        when(externalServicesPort.getUserById(CLIENT_ID)).thenReturn(userWithoutId("cliente@test.com"));
+        when(externalServicesPort.getUserById(EMPLOYEE_ID)).thenReturn(userWithoutId("empleado@test.com"));
+
+        orderUseCase.transitionToPreparation(ORDER_ID);
+
+        ArgumentCaptor<Traceability> traceCaptor = ArgumentCaptor.forClass(Traceability.class);
+        verify(externalServicesPort).saveOrderTrace(traceCaptor.capture());
+
+        Traceability trace = traceCaptor.getValue();
+        assertEquals(RESTAURANT_ID, trace.getRestaurantId());
+        assertEquals(ORDER_ID, trace.getOrderId());
+        assertEquals(CLIENT_ID, trace.getClientId());
+        assertEquals("cliente@test.com", trace.getClientEmail());
+        assertEquals(EMPLOYEE_ID, trace.getEmployeeId());
+        assertEquals("empleado@test.com", trace.getEmployeeEmail());
+        assertEquals(OrderStatus.PENDING.getDbValue(), trace.getLastStatus());
+        assertEquals(OrderStatus.IN_PREPARATION.getDbValue(), trace.getNewStatus());
     }
 
     @Test
@@ -404,6 +470,31 @@ class OrderUseCaseTest {
     }
 
     @Test
+    @DisplayName("Debería registrar la traza de cancelación con el id del cliente del pedido y sin empleado")
+    void transitionToCanceled_RegistersTraceWithoutEmployee() {
+        testOrder.setStatus(OrderStatus.PENDING);
+
+        when(orderPersistencePort.getOrderById(ORDER_ID)).thenReturn(Optional.of(testOrder));
+        when(tokenPort.getUserId()).thenReturn(CLIENT_ID);
+        when(externalServicesPort.getUserById(CLIENT_ID)).thenReturn(userWithoutId("cliente@test.com"));
+
+        orderUseCase.transitionToCanceled(ORDER_ID);
+
+        ArgumentCaptor<Traceability> traceCaptor = ArgumentCaptor.forClass(Traceability.class);
+        verify(externalServicesPort).saveOrderTrace(traceCaptor.capture());
+
+        Traceability trace = traceCaptor.getValue();
+        assertEquals(RESTAURANT_ID, trace.getRestaurantId());
+        assertEquals(ORDER_ID, trace.getOrderId());
+        assertEquals(CLIENT_ID, trace.getClientId());
+        assertEquals("cliente@test.com", trace.getClientEmail());
+        assertNull(trace.getEmployeeId());
+        assertNull(trace.getEmployeeEmail());
+        assertEquals(OrderStatus.PENDING.getDbValue(), trace.getLastStatus());
+        assertEquals(OrderStatus.CANCELED.getDbValue(), trace.getNewStatus());
+    }
+
+    @Test
     @DisplayName("Debería lanzar ClientIsNotOrderOwnerException si el cliente no es el dueño")
     void transitionToCanceled_ThrowsNotOwner() {
         Long anotherClientId = 999L;
@@ -518,6 +609,13 @@ class OrderUseCaseTest {
 
         assertFalse(actualMetrics.isEmpty());
         verify(externalServicesPort, times(1)).getOrderEfficiency(RESTAURANT_ID);
+    }
+
+    // Igual que la respuesta real de plazoleta-users, que no incluye el id del usuario.
+    private User userWithoutId(String email) {
+        User user = new User();
+        user.setEmail(email);
+        return user;
     }
 
 }
