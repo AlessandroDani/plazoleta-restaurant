@@ -363,5 +363,36 @@ class PlateUseCaseTest {
         verify(platePersistencePort, never()).getPlatesByRestaurant(anyLong(), anyInt(), anyInt(), anyString());
     }
 
+    @Test
+    @DisplayName("Debería retornar todos los platos del restaurante cuando no se filtra por categoría")
+    void getPlatesByRestaurant_WithoutCategory_ReturnsAllPlates() {
+        int page = 0;
+        int size = 10;
+        List<Plate> mockPlates = List.of(testPlate);
+
+        when(restaurantPersistencePort.getRestaurantById(RESTAURANT_ID)).thenReturn(Optional.of(testRestaurant));
+        when(platePersistencePort.getPlatesByRestaurant(RESTAURANT_ID, page, size, null)).thenReturn(mockPlates);
+
+        List<Plate> result = plateUseCase.getPlatesByRestaurant(RESTAURANT_ID, page, size, null);
+
+        assertEquals(1, result.size());
+        verify(categoryPersistencePort, never()).existByName(any());
+    }
+
+    @Test
+    @DisplayName("Debería lanzar CategoryNotFoundException si se filtra por una categoría que no existe")
+    void getPlatesByRestaurant_WithNonExistentCategory_ThrowsCategoryNotFoundException() {
+        int page = 0;
+        int size = 10;
+        String category = "Inexistente";
+
+        when(restaurantPersistencePort.getRestaurantById(RESTAURANT_ID)).thenReturn(Optional.of(testRestaurant));
+        when(categoryPersistencePort.existByName(category)).thenReturn(false);
+
+        assertThrows(CategoryNotFoundException.class,
+                () -> plateUseCase.getPlatesByRestaurant(RESTAURANT_ID, page, size, category));
+
+        verify(platePersistencePort, never()).getPlatesByRestaurant(anyLong(), anyInt(), anyInt(), any());
+    }
 
 }
