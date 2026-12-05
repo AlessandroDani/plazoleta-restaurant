@@ -1,0 +1,5 @@
+# Perfil solo para desarrollo local: ./gradlew bootRun --args='--spring.profiles.active=dev'
+# Fuera de este perfil JWT_SECRET es obligatorio (mismo valor en los 4 microservicios)
+# y la aplicación no arranca si falta.
+jwt:
+  secret: ${JWT_SECRET:dev-secret}
