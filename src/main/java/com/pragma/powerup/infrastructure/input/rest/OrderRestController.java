@@ -20,14 +20,17 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import javax.validation.Valid;
+import javax.validation.constraints.Min;
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/pedidos")
 @RequiredArgsConstructor
+@Validated
 @Tag(name = "Pedidos", description = "Operaciones relacionadas con la gestión, estados y consulta de pedidos y métricas de eficiencia.")
 public class OrderRestController {
     private final IOrderHandler orderHandler;
@@ -95,8 +98,8 @@ public class OrderRestController {
     @GetMapping
     public ResponseEntity<List<OrderResponseDto>> getAllOrders(
             @Parameter(description = "Nombre del estado del pedido para filtrar (opcional)", example = "PENDIENTE") @RequestParam(required = false) OrderStatus status,
-            @Parameter(description = "Número de página a buscar (inicia en 0)", example = "0") @RequestParam(defaultValue = "0") int page,
-            @Parameter(description = "Número de elementos por página", example = "5") @RequestParam(defaultValue = "5") int size) {
+            @Parameter(description = "Número de página a buscar (inicia en 0)", example = "0") @RequestParam(defaultValue = "0") @Min(value = 0, message = "El número de página debe ser mayor o igual a 0") int page,
+            @Parameter(description = "Número de elementos por página", example = "5") @RequestParam(defaultValue = "5") @Min(value = 1, message = "El tamaño de página debe ser mayor o igual a 1") int size) {
         return ResponseEntity.ok(orderHandler.getOrdersByStatus(status, page, size));
     }
 

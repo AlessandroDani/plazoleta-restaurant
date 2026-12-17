@@ -42,7 +42,7 @@ public class PlateHandler implements IPlateHandler {
     @Override
     public void updateStatusPlate(PlatePathActiveRequestDto platePathActiveRequestDto, Long idPlate) {
         plateServicePort.updateActivePlate(
-                platePathActiveRequestDto.isActive(),
+                platePathActiveRequestDto.getActive(),
                 idPlate
         );
     }
