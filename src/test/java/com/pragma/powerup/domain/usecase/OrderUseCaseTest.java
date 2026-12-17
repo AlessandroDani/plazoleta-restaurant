@@ -381,6 +381,26 @@ class OrderUseCaseTest {
     }
 
     @Test
+    @DisplayName("HU14.1: Debería lanzar EmployeeNotAssignedToOrderException si otro empleado del mismo restaurante marca el pedido como LISTO")
+    void notifyOrderReady_ThrowsWhenEmployeeIsNotAssigned() {
+        Long assignedEmployeeId = 301L;
+        testOrder.setStatus(OrderStatus.IN_PREPARATION);
+        testOrder.setIdChef(assignedEmployeeId);
+
+        when(orderPersistencePort.getOrderById(ORDER_ID)).thenReturn(Optional.of(testOrder));
+        when(tokenPort.getUserId()).thenReturn(EMPLOYEE_ID);
+        when(restaurantEmployeePersistencePort.getEmployee(EMPLOYEE_ID)).thenReturn(Optional.of(testEmployee));
+
+        assertThrows(EmployeeNotAssignedToOrderException.class, () -> orderUseCase.transitionToReady(ORDER_ID));
+
+        assertEquals(OrderStatus.IN_PREPARATION, testOrder.getStatus());
+        assertNull(testOrder.getSecurityPin());
+        verify(orderPersistencePort, never()).saveOrder(any(Order.class));
+        verify(externalServicesPort, never()).sendSms(anyString(), anyString());
+        verify(externalServicesPort, never()).saveOrderTrace(any(Traceability.class));
+    }
+
+    @Test
     @DisplayName("Debería cambiar estado a ENTREGADO con PIN correcto")
     void transitionToDelivered_Success() {
         testOrder.setStatus(OrderStatus.READY);
