@@ -381,6 +381,26 @@ class OrderUseCaseTest {
     }
 
     @Test
+    @DisplayName("HU14.1: Debería lanzar EmployeeNotAssignedToOrderException si otro empleado del mismo restaurante marca el pedido como LISTO")
+    void notifyOrderReady_ThrowsWhenEmployeeIsNotAssigned() {
+        Long assignedEmployeeId = 301L;
+        testOrder.setStatus(OrderStatus.IN_PREPARATION);
+        testOrder.setIdChef(assignedEmployeeId);
+
+        when(orderPersistencePort.getOrderById(ORDER_ID)).thenReturn(Optional.of(testOrder));
+        when(tokenPort.getUserId()).thenReturn(EMPLOYEE_ID);
+        when(restaurantEmployeePersistencePort.getEmployee(EMPLOYEE_ID)).thenReturn(Optional.of(testEmployee));
+
+        assertThrows(EmployeeNotAssignedToOrderException.class, () -> orderUseCase.transitionToReady(ORDER_ID));
+
+        assertEquals(OrderStatus.IN_PREPARATION, testOrder.getStatus());
+        assertNull(testOrder.getSecurityPin());
+        verify(orderPersistencePort, never()).saveOrder(any(Order.class));
+        verify(externalServicesPort, never()).sendSms(anyString(), anyString());
+        verify(externalServicesPort, never()).saveOrderTrace(any(Traceability.class));
+    }
+
+    @Test
     @DisplayName("Debería cambiar estado a ENTREGADO con PIN correcto")
     void transitionToDelivered_Success() {
         testOrder.setStatus(OrderStatus.READY);
@@ -510,21 +530,21 @@ class OrderUseCaseTest {
         verify(externalServicesPort, never()).sendSms(anyString(), anyString());
     }
 
-    @Test
-    @DisplayName("Debería lanzar OrderNotInPendingStatusException y notificar si se intenta cancelar fuera de PENDIENTE")
-    void transitionToCanceled_ThrowsNotInPendingAndNotifies() {
-        testOrder.setStatus(OrderStatus.IN_PREPARATION);
+    @ParameterizedTest(name = "HU16.3: Debería lanzar OrderCannotBeCanceledException al cancelar un pedido en estado {0}, sin guardar ni llamar a otros servicios")
+    @EnumSource(value = OrderStatus.class, names = {"IN_PREPARATION", "READY", "DELIVERED", "CANCELED"})
+    void transitionToCanceled_NotPending_ThrowsCannotBeCanceled(OrderStatus status) {
+        testOrder.setStatus(status);
         testOrder.setIdClient(CLIENT_ID);
 
         when(orderPersistencePort.getOrderById(ORDER_ID)).thenReturn(Optional.of(testOrder));
         when(tokenPort.getUserId()).thenReturn(CLIENT_ID);
-        when(externalServicesPort.getUserById(CLIENT_ID)).thenReturn(testClient);
 
-        assertThrows(OrderNotInPendingStatusException.class,
+        assertThrows(OrderCannotBeCanceledException.class,
                 () -> orderUseCase.transitionToCanceled(ORDER_ID));
 
+        assertEquals(status, testOrder.getStatus());
         verify(orderPersistencePort, never()).saveOrder(any(Order.class));
-        verify(externalServicesPort, times(1)).sendSms(eq(testClient.getPhoneNumber()), contains("Lo sentimos, su pedido ya está en preparación y no puede cancelarse"));
+        verifyNoInteractions(externalServicesPort);
     }
 
     @Test

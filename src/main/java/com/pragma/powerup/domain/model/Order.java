@@ -173,9 +173,12 @@ public class Order {
         this.status = OrderStatus.IN_PREPARATION;
     }
 
-    public void assignToReady(Integer securityPin) {
+    public void assignToReady(Integer securityPin, Long employeeId) {
         if (!this.status.equals(OrderStatus.IN_PREPARATION)) {
             throw new OrderNotInPreparationStatusException();
+        }
+        if (!Objects.equals(this.idChef, employeeId)) {
+            throw new EmployeeNotAssignedToOrderException();
         }
         this.securityPin = securityPin;
         this.status = OrderStatus.READY;
@@ -193,7 +196,7 @@ public class Order {
 
     public void assignToCanceled() {
         if (!this.status.equals(OrderStatus.PENDING)) {
-            throw new OrderNotInPendingStatusException();
+            throw new OrderCannotBeCanceledException();
         }
         this.status = OrderStatus.CANCELED;
     }

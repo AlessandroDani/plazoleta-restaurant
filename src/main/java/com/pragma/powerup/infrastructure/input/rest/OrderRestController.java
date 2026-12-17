@@ -177,7 +177,7 @@ public class OrderRestController {
             @ApiResponse(responseCode = "200", description = "Pedido cancelado con éxito", content = @Content),
             @ApiResponse(responseCode = "403", description = "El usuario no es el cliente que creó el pedido", content = @Content(schema = @Schema(implementation = ErrorResponseDto.class))),
             @ApiResponse(responseCode = "404", description = "Pedido no encontrado", content = @Content(schema = @Schema(implementation = ErrorResponseDto.class))),
-            @ApiResponse(responseCode = "409", description = "El pedido no puede ser cancelado (ya no está en estado PENDIENTE)", content = @Content(schema = @Schema(implementation = ErrorResponseDto.class))),
+            @ApiResponse(responseCode = "409", description = "El pedido ya no está en estado PENDIENTE. Responde: \"Lo sentimos, tu pedido ya está en preparación y no puede cancelarse\"", content = @Content(schema = @Schema(implementation = ErrorResponseDto.class))),
     })
     @PutMapping("/{orderId}/cancelado")
     public ResponseEntity<Void> transitionToCanceled(
