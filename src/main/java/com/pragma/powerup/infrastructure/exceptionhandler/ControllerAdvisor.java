@@ -113,6 +113,11 @@ public class ControllerAdvisor {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(Collections.singletonMap(MESSAGE, ExceptionResponse.ORDER_INCORRECT_PIN.getMessage()));
     }
 
+    @ExceptionHandler(EmployeeNotAssignedToOrderException.class)
+    public ResponseEntity<Map<String, String>> handleEmployeeNotAssignedToOrderException (EmployeeNotAssignedToOrderException ignoredEmployeeNotAssignedToOrderException) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Collections.singletonMap(MESSAGE, ExceptionResponse.EMPLOYEE_NOT_ASSIGNED_TO_ORDER.getMessage()));
+    }
+
     @ExceptionHandler(ClientIsNotOrderOwnerException.class)
     public ResponseEntity<Map<String, String>> handleClientIsNotOrderOwnerException (ClientIsNotOrderOwnerException ignoredClientIsNotOrderOwnerException) {
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Collections.singletonMap(MESSAGE, ExceptionResponse.CLIENT_NOT_OWNER.getMessage()));

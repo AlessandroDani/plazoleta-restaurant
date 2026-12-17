@@ -57,9 +57,10 @@ public class OrderUseCase implements IOrderServicePort {
 
     @Override
     public void transitionToReady(Long orderId) {
-        Order order = validateOrder(orderId, getUserIdFromToken());
+        Long employeeId = getUserIdFromToken();
+        Order order = validateOrder(orderId, employeeId);
         Integer pin = getSecurityPin();
-        order.assignToReady(pin);
+        order.assignToReady(pin, employeeId);
         orderPersistencePort.saveOrder(order);
         sendNotification(order.getIdClient(), "Tu pedido está listo. Reclámalo con el PIN: " + pin);
         registerStatusChangeTrace(order, OrderStatus.IN_PREPARATION, OrderStatus.READY);
