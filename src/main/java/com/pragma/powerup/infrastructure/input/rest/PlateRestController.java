@@ -17,14 +17,17 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import javax.validation.Valid;
+import javax.validation.constraints.Min;
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/platos")
 @RequiredArgsConstructor
+@Validated
 @Tag(name = "Platos", description = "Operaciones para la gestión de platos (creación, modificación y listado)")
 public class PlateRestController {
     private final  IPlateHandler plateHandler;
@@ -42,8 +45,8 @@ public class PlateRestController {
     public ResponseEntity<List<PlateResponseDto>> getPlatesByRestaurant(
             @Parameter(description = "ID del restaurante cuyos platos se desean listar", example = "1") @RequestParam Long restaurantId,
             @Parameter(description = "Nombre de la categoría para filtrar (opcional)", example = "Entradas")  @RequestParam(required = false) String category,
-            @Parameter(description = "Número de página a buscar (inicia en 0)", example = "0")  @RequestParam(defaultValue = "0") int page,
-            @Parameter(description = "Número de elementos por página", example = "5")  @RequestParam(defaultValue = "5") int size) {
+            @Parameter(description = "Número de página a buscar (inicia en 0)", example = "0")  @RequestParam(defaultValue = "0") @Min(value = 0, message = "El número de página debe ser mayor o igual a 0") int page,
+            @Parameter(description = "Número de elementos por página", example = "5")  @RequestParam(defaultValue = "5") @Min(value = 1, message = "El tamaño de página debe ser mayor o igual a 1") int size) {
         return ResponseEntity.ok(plateHandler.getPlatesByRestaurant(restaurantId, page, size, category));
     }
 
