@@ -13,5 +13,5 @@ public class PlatePathActiveRequestDto {
     @Schema(description = "Estado del plato", example = "true")
     @NotNull(message = "El estado es obligatorio")
     @JsonProperty("activo")
-    private boolean active;
+    private Boolean active;
 }
