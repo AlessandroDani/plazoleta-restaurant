@@ -196,7 +196,7 @@ public class Order {
 
     public void assignToCanceled() {
         if (!this.status.equals(OrderStatus.PENDING)) {
-            throw new OrderNotInPendingStatusException();
+            throw new OrderCannotBeCanceledException();
         }
         this.status = OrderStatus.CANCELED;
     }

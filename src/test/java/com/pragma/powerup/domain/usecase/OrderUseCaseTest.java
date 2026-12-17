@@ -530,21 +530,21 @@ class OrderUseCaseTest {
         verify(externalServicesPort, never()).sendSms(anyString(), anyString());
     }
 
-    @Test
-    @DisplayName("Debería lanzar OrderNotInPendingStatusException y notificar si se intenta cancelar fuera de PENDIENTE")
-    void transitionToCanceled_ThrowsNotInPendingAndNotifies() {
-        testOrder.setStatus(OrderStatus.IN_PREPARATION);
+    @ParameterizedTest(name = "HU16.3: Debería lanzar OrderCannotBeCanceledException al cancelar un pedido en estado {0}, sin guardar ni llamar a otros servicios")
+    @EnumSource(value = OrderStatus.class, names = {"IN_PREPARATION", "READY", "DELIVERED", "CANCELED"})
+    void transitionToCanceled_NotPending_ThrowsCannotBeCanceled(OrderStatus status) {
+        testOrder.setStatus(status);
         testOrder.setIdClient(CLIENT_ID);
 
         when(orderPersistencePort.getOrderById(ORDER_ID)).thenReturn(Optional.of(testOrder));
         when(tokenPort.getUserId()).thenReturn(CLIENT_ID);
-        when(externalServicesPort.getUserById(CLIENT_ID)).thenReturn(testClient);
 
-        assertThrows(OrderNotInPendingStatusException.class,
+        assertThrows(OrderCannotBeCanceledException.class,
                 () -> orderUseCase.transitionToCanceled(ORDER_ID));
 
+        assertEquals(status, testOrder.getStatus());
         verify(orderPersistencePort, never()).saveOrder(any(Order.class));
-        verify(externalServicesPort, times(1)).sendSms(eq(testClient.getPhoneNumber()), contains("Lo sentimos, su pedido ya está en preparación y no puede cancelarse"));
+        verifyNoInteractions(externalServicesPort);
     }
 
     @Test

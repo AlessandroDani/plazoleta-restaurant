@@ -80,16 +80,11 @@ public class OrderUseCase implements IOrderServicePort {
         Order order = orderPersistencePort.getOrderById(orderId)
                 .orElseThrow(OrderNotFoundException::new);
         order.isOwner(getUserIdFromToken());
-        try {
-            order.assignToCanceled();
-            orderPersistencePort.saveOrder(order);
-            User client = externalServicesPort.getUserById(order.getIdClient());
-            saveOrderTrace(order, client.getEmail(), null, null,
-                    OrderStatus.PENDING.getDbValue(), OrderStatus.CANCELED.getDbValue());
-        } catch (OrderNotInPendingStatusException exception) {
-            sendNotification(order.getIdClient(), "Lo sentimos, su pedido ya está en preparación y no puede cancelarse");
-            throw exception;
-        }
+        order.assignToCanceled();
+        orderPersistencePort.saveOrder(order);
+        User client = externalServicesPort.getUserById(order.getIdClient());
+        saveOrderTrace(order, client.getEmail(), null, null,
+                OrderStatus.PENDING.getDbValue(), OrderStatus.CANCELED.getDbValue());
     }
 
     @Override
