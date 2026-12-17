@@ -6,6 +6,7 @@ import lombok.Getter;
 import lombok.Setter;
 
 import javax.validation.Valid;
+import javax.validation.constraints.NotEmpty;
 import javax.validation.constraints.NotNull;
 import java.util.List;
 
@@ -22,7 +23,7 @@ public class OrderRequestDto {
             "    { \"id_plato\": 5, \"cantidad\": 1 },\n" +
             "     { \"id_plato\": 2, \"cantidad\": 1 }\n" +
             "  ]")
-    @NotNull(message = "La lista de platos es obligatorio")
+    @NotEmpty(message = "El pedido debe incluir al menos un plato")
     @Valid
     @JsonProperty("platos")
     private List<OrderPlateRequestDto> plates;
