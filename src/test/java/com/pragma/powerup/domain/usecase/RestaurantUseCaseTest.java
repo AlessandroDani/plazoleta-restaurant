@@ -1,6 +1,7 @@
 package com.pragma.powerup.domain.usecase;
 
 import com.pragma.powerup.domain.exception.RestaurantAlreadyExistException;
+import com.pragma.powerup.domain.exception.UserIsNotOwnerRestaurantException;
 import com.pragma.powerup.domain.model.Restaurant;
 import com.pragma.powerup.domain.spi.IRestaurantPersistencePort;
 import com.pragma.powerup.domain.spi.IExternalServicesPort;
@@ -69,6 +70,19 @@ class RestaurantUseCaseTest {
 
         verify(restaurantPersistence).existsRestaurantByNit(validRestaurant.getNit());
         verify(externalServicesPort, never()).isUserOwner(anyLong());
+        verify(restaurantPersistence, never()).saveRestaurant(any(Restaurant.class));
+    }
+
+    @Test
+    @DisplayName("Debería lanzar UserIsNotOwnerRestaurantException si el usuario existe pero no tiene rol de Propietario")
+    void saveRestaurant_ThrowsUserIsNotOwnerRestaurantException() {
+        when(restaurantPersistence.existsRestaurantByNit(validRestaurant.getNit())).thenReturn(false);
+        when(externalServicesPort.isUserOwner(validRestaurant.getIdOwner())).thenReturn(false);
+
+        assertThrows(UserIsNotOwnerRestaurantException.class,
+                () -> restaurantUseCase.saveRestaurant(validRestaurant));
+
+        verify(externalServicesPort).isUserOwner(validRestaurant.getIdOwner());
         verify(restaurantPersistence, never()).saveRestaurant(any(Restaurant.class));
     }
 
