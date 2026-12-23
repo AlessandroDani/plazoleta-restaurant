@@ -5,7 +5,7 @@ import com.pragma.powerup.application.dto.request.PlateRequestDto;
 import com.pragma.powerup.application.dto.request.PlateUpdateRequestDto;
 import com.pragma.powerup.application.dto.response.PlateResponseDto;
 import com.pragma.powerup.application.handler.IPlateHandler;
-import com.pragma.powerup.infrastructure.exceptionhandler.ErrorResponseDto;
+import com.pragma.powerup.infrastructure.exceptionhandler.ErrorResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
@@ -38,8 +38,8 @@ public class PlateRestController {
             @ApiResponse(responseCode = "200", description = "Platos obtenidos",
                     content = @Content(mediaType = "application/json",
                     array = @ArraySchema(schema = @Schema(implementation = PlateResponseDto.class)))),
-            @ApiResponse(responseCode = "403", description = "El usuario autenticado no tiene el rol permitido para realizar esa acción",  content = @Content(schema = @Schema(implementation = ErrorResponseDto.class))),
-            @ApiResponse(responseCode = "404", description = "Restaurante con ese id no existe",  content = @Content(schema = @Schema(implementation = ErrorResponseDto.class))),
+            @ApiResponse(responseCode = "403", description = "El usuario autenticado no tiene el rol permitido para realizar esa acción",  content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "404", description = "Restaurante con ese id no existe",  content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
     })
     @GetMapping
     public ResponseEntity<List<PlateResponseDto>> getPlatesByRestaurant(
@@ -54,11 +54,11 @@ public class PlateRestController {
             description = "Permite al PROPIETARIO crear un nuevo plato en uno de sus restaurantes.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "201", description = "Plato creado con éxito", content = @Content),
-            @ApiResponse(responseCode = "400", description = "Los campos son obligatorios",  content = @Content(schema = @Schema(implementation = ErrorResponseDto.class))),
-            @ApiResponse(responseCode = "403", description = "Usuario no autorizado.",  content = @Content(schema = @Schema(implementation = ErrorResponseDto.class))),
-            @ApiResponse(responseCode = "404", description = "El restaurante no existe con ese identificador.",  content = @Content(schema = @Schema(implementation = ErrorResponseDto.class))),
-            @ApiResponse(responseCode = "409", description = "Ya existe un plato con ese nombre.",  content = @Content(schema = @Schema(implementation = ErrorResponseDto.class))),
-            @ApiResponse(responseCode = "503", description = "Servicio de usuarios no disponible.",  content = @Content(schema = @Schema(implementation = ErrorResponseDto.class)))
+            @ApiResponse(responseCode = "400", description = "Los campos son obligatorios",  content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "Usuario no autorizado.",  content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "404", description = "El restaurante no existe con ese identificador.",  content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "409", description = "Ya existe un plato con ese nombre.",  content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "503", description = "Servicio de usuarios no disponible.",  content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     @PostMapping
     public ResponseEntity<Void> savePlate(@Valid @RequestBody PlateRequestDto plateRequestDto) {
@@ -70,9 +70,9 @@ public class PlateRestController {
             description = "Permite al PROPIETARIO modificar la descripción y el precio de un plato existente en su restaurante.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Plato actualizado con éxito."),
-            @ApiResponse(responseCode = "400", description = "Los campos son obligatorios",  content = @Content(schema = @Schema(implementation = ErrorResponseDto.class))),
-            @ApiResponse(responseCode = "403", description = "El usuario no autorizado.",  content = @Content(schema = @Schema(implementation = ErrorResponseDto.class))),
-            @ApiResponse(responseCode = "404", description = "El plato no existe.",  content = @Content(schema = @Schema(implementation = ErrorResponseDto.class)))
+            @ApiResponse(responseCode = "400", description = "Los campos son obligatorios",  content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "El usuario no autorizado.",  content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "404", description = "El plato no existe.",  content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     @PutMapping("/{id}")
     public ResponseEntity<Void> updatePlate(
@@ -85,9 +85,9 @@ public class PlateRestController {
             description = "Permite al PROPIETARIO cambiar el estado (activo/inactivo) de un plato.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Plato actualizado con éxito."),
-            @ApiResponse(responseCode = "400", description = "Los campos son obligatorios",  content = @Content(schema = @Schema(implementation = ErrorResponseDto.class))),
-            @ApiResponse(responseCode = "403", description = "El usuario no autorizado.",  content = @Content(schema = @Schema(implementation = ErrorResponseDto.class))),
-            @ApiResponse(responseCode = "404", description = "El plato no existe.",  content = @Content(schema = @Schema(implementation = ErrorResponseDto.class))),
+            @ApiResponse(responseCode = "400", description = "Los campos son obligatorios",  content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "El usuario no autorizado.",  content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "404", description = "El plato no existe.",  content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
     })
     @PatchMapping("/{id}")
     public ResponseEntity<Void> updateStatus(

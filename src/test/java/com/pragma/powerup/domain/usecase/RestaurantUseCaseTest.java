@@ -1,7 +1,10 @@
 package com.pragma.powerup.domain.usecase;
 
-import com.pragma.powerup.domain.exception.RestaurantAlreadyExistException;
-import com.pragma.powerup.domain.exception.UserIsNotOwnerRestaurantException;
+import com.pragma.powerup.domain.exception.DomainException;
+import com.pragma.powerup.domain.exception.ErrorMessage;
+import com.pragma.powerup.domain.exception.ConflictException;
+import com.pragma.powerup.domain.exception.ForbiddenException;
+import org.junit.jupiter.api.function.Executable;
 import com.pragma.powerup.domain.model.Restaurant;
 import com.pragma.powerup.domain.spi.IRestaurantPersistencePort;
 import com.pragma.powerup.domain.spi.IExternalServicesPort;
@@ -16,6 +19,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.*;
@@ -61,11 +65,11 @@ class RestaurantUseCaseTest {
     }
 
     @Test
-    @DisplayName("Debería lanzar RestaurantAlreadyExistException si ya existe un restaurante con el mismo NIT")
-    void saveRestaurant_ThrowsRestaurantAlreadyExistException() {
+    @DisplayName("Debería lanzar ConflictException RESTAURANT_ALREADY_EXISTS si ya existe un restaurante con el mismo NIT")
+    void saveRestaurant_ThrowsRestaurantAlreadyExists() {
         when(restaurantPersistence.existsRestaurantByNit(validRestaurant.getNit())).thenReturn(true);
 
-        assertThrows(RestaurantAlreadyExistException.class,
+        assertDomainError(ConflictException.class, ErrorMessage.RESTAURANT_ALREADY_EXISTS,
                 () -> restaurantUseCase.saveRestaurant(validRestaurant));
 
         verify(restaurantPersistence).existsRestaurantByNit(validRestaurant.getNit());
@@ -74,12 +78,12 @@ class RestaurantUseCaseTest {
     }
 
     @Test
-    @DisplayName("Debería lanzar UserIsNotOwnerRestaurantException si el usuario existe pero no tiene rol de Propietario")
-    void saveRestaurant_ThrowsUserIsNotOwnerRestaurantException() {
+    @DisplayName("Debería lanzar ForbiddenException OWNER_NOT_VALID si el usuario existe pero no tiene rol de Propietario")
+    void saveRestaurant_ThrowsOwnerNotValid() {
         when(restaurantPersistence.existsRestaurantByNit(validRestaurant.getNit())).thenReturn(false);
         when(externalServicesPort.isUserOwner(validRestaurant.getIdOwner())).thenReturn(false);
 
-        assertThrows(UserIsNotOwnerRestaurantException.class,
+        assertDomainError(ForbiddenException.class, ErrorMessage.OWNER_NOT_VALID,
                 () -> restaurantUseCase.saveRestaurant(validRestaurant));
 
         verify(externalServicesPort).isUserOwner(validRestaurant.getIdOwner());
@@ -139,5 +143,10 @@ class RestaurantUseCaseTest {
         verify(restaurantPersistence).getAllRestaurant(page, size);
         org.junit.jupiter.api.Assertions.assertNotNull(result);
         org.junit.jupiter.api.Assertions.assertEquals(2, result.size());
+    }
+
+    private void assertDomainError(Class<? extends DomainException> type, ErrorMessage error, Executable executable) {
+        DomainException exception = assertThrows(type, executable);
+        assertEquals(error, exception.getError());
     }
 }

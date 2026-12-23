@@ -5,7 +5,7 @@ import com.pragma.powerup.domain.model.OrderEfficiency;
 import com.pragma.powerup.domain.model.Traceability;
 import com.pragma.powerup.domain.model.User;
 import com.pragma.powerup.domain.spi.IExternalServicesPort;
-import com.pragma.powerup.infrastructure.exception.*;
+import com.pragma.powerup.infrastructure.exception.ExternalServiceException;
 import com.pragma.powerup.infrastructure.out.http.feign.ISmsFeignClient;
 import com.pragma.powerup.infrastructure.out.http.feign.ITraceabilityFeignClient;
 import com.pragma.powerup.infrastructure.out.http.feign.IUserFeignClient;
@@ -20,12 +20,15 @@ import com.pragma.powerup.infrastructure.out.http.response.TraceabilityResponseD
 import com.pragma.powerup.infrastructure.out.http.response.UserResponseDto;
 import feign.RetryableException;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
 import java.util.function.Supplier;
 
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class ExternalServiceAdapter implements IExternalServicesPort {
@@ -43,27 +46,19 @@ public class ExternalServiceAdapter implements IExternalServicesPort {
 
     @Override
     public Boolean isUserOwner(Long userId) {
-        try {
-            return executeExternalCall(() -> {
-                ResponseEntity<Boolean> response = userFeignClient.checkRole(userId, "PROPIETARIO");
-                return response.getBody();
-            }, USERS);
-        } catch (ResourceNotFoundException e) {
-            throw new ResourceNotFoundException("El id del usuario no fue encontrado");
-        }
+        return executeExternalCall(() -> {
+            ResponseEntity<Boolean> response = userFeignClient.checkRole(userId, "PROPIETARIO");
+            return response.getBody();
+        }, USERS);
     }
 
     @Override
     public Boolean isUserEmployee(Long userId) {
-        try {
-            Boolean hasRole = executeExternalCall(() -> {
-                ResponseEntity<Boolean> response = userFeignClient.checkRole(userId, "EMPLEADO");
-                return response.getBody();
-            }, USERS);
-            return hasRole != null && hasRole;
-        } catch (ResourceNotFoundException e) {
-            throw new ResourceNotFoundException("El id del usuario no fue encontrado");
-        }
+        Boolean hasRole = executeExternalCall(() -> {
+            ResponseEntity<Boolean> response = userFeignClient.checkRole(userId, "EMPLEADO");
+            return response.getBody();
+        }, USERS);
+        return hasRole != null && hasRole;
     }
 
     @Override
@@ -88,13 +83,9 @@ public class ExternalServiceAdapter implements IExternalServicesPort {
 
     @Override
     public User getUserById(Long clientId) {
-        try {
-            UserResponseDto userResponse = executeExternalCall(() ->
-                    userFeignClient.getUserById(clientId), USERS);
-            return userRequestMapper.toModel(userResponse);
-        } catch (ResourceNotFoundException e) {
-            throw new ResourceNotFoundException("El usuario con ID " + clientId + " no fue encontrado.");
-        }
+        UserResponseDto userResponse = executeExternalCall(() ->
+                userFeignClient.getUserById(clientId), USERS);
+        return userRequestMapper.toModel(userResponse);
     }
 
     @Override
@@ -118,15 +109,20 @@ public class ExternalServiceAdapter implements IExternalServicesPort {
         return traceabilityResponseMapper.toModelList(trace);
     }
 
+
     private <T> T executeExternalCall(Supplier<T> feignCall, String serviceName) {
         try {
             return feignCall.get();
-        } catch (ResourceNotFoundException | ActionForbiddenException | ExternalServiceFailureException e) {
+        } catch (ExternalServiceException e) {
             throw e;
-        } catch(ExternalServiceUnavailableException  | RetryableException e) {
-            throw new ExternalServiceUnavailableException("El servicio de " + serviceName +  " no está disponible o no pudo procesar la solicitud.");
+        } catch (RetryableException e) {
+            log.warn("El servicio de {} no está disponible", serviceName, e);
+            throw new ExternalServiceException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "El servicio de " + serviceName + " no está disponible.", e);
         } catch (Exception e) {
-            throw new ExternalServiceUnavailableException("Fallo de conexión o error inesperado con el servicio de " + serviceName);
+            log.error("Error inesperado al comunicarse con el servicio de {}", serviceName, e);
+            throw new ExternalServiceException(HttpStatus.BAD_GATEWAY,
+                    "Error inesperado al comunicarse con el servicio de " + serviceName + ".", e);
         }
     }
 }

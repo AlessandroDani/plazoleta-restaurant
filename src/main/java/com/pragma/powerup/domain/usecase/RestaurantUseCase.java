@@ -1,8 +1,9 @@
 package com.pragma.powerup.domain.usecase;
 
+import com.pragma.powerup.domain.exception.ConflictException;
+import com.pragma.powerup.domain.exception.ErrorMessage;
+import com.pragma.powerup.domain.exception.ForbiddenException;
 import com.pragma.powerup.domain.api.IRestaurantServicePort;
-import com.pragma.powerup.domain.exception.RestaurantAlreadyExistException;
-import com.pragma.powerup.domain.exception.UserIsNotOwnerRestaurantException;
 import com.pragma.powerup.domain.model.Restaurant;
 import com.pragma.powerup.domain.spi.IRestaurantPersistencePort;
 import com.pragma.powerup.domain.spi.IExternalServicesPort;
@@ -22,10 +23,10 @@ public class RestaurantUseCase implements IRestaurantServicePort {
     @Override
     public void saveRestaurant(Restaurant restaurant) {
         if (restaurantPersistence.existsRestaurantByNit(restaurant.getNit())) {
-            throw new RestaurantAlreadyExistException();
+            throw new ConflictException(ErrorMessage.RESTAURANT_ALREADY_EXISTS, restaurant.getNit());
         }
         if(Boolean.FALSE.equals(externalServicesPort.isUserOwner(restaurant.getIdOwner()))){
-            throw new UserIsNotOwnerRestaurantException();
+            throw new ForbiddenException(ErrorMessage.OWNER_NOT_VALID, restaurant.getIdOwner());
         }
         restaurantPersistence.saveRestaurant(restaurant);
     }

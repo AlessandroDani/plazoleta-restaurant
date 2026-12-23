@@ -1,9 +1,11 @@
 package com.pragma.powerup.domain.usecase;
 
-import com.pragma.powerup.domain.exception.RestaurantEmployeeExistsException;
-import com.pragma.powerup.domain.exception.RestaurantNotExistException;
-import com.pragma.powerup.domain.exception.UserIsNotEmployeeException;
-import com.pragma.powerup.domain.exception.UserIsNotOwnerRestaurantException;
+import com.pragma.powerup.domain.exception.DomainException;
+import com.pragma.powerup.domain.exception.ErrorMessage;
+import com.pragma.powerup.domain.exception.ConflictException;
+import com.pragma.powerup.domain.exception.ForbiddenException;
+import com.pragma.powerup.domain.exception.NotFoundException;
+import org.junit.jupiter.api.function.Executable;
 import com.pragma.powerup.domain.model.Restaurant;
 import com.pragma.powerup.domain.model.RestaurantEmployee;
 import com.pragma.powerup.domain.spi.IExternalServicesPort;
@@ -21,6 +23,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
@@ -78,36 +81,36 @@ class RestaurantEmployeeUseCaseTest {
     }
 
     @Test
-    @DisplayName("Debería lanzar RestaurantNotExistException si el restaurante no existe")
-    void saveEmployee_ThrowsRestaurantNotExistException() {
+    @DisplayName("Debería lanzar NotFoundException RESTAURANT_NOT_FOUND si el restaurante no existe")
+    void saveEmployee_ThrowsRestaurantNotFound() {
         when(restaurantPersistencePort.getRestaurantById(RESTAURANT_ID)).thenReturn(Optional.empty());
 
-        assertThrows(RestaurantNotExistException.class,
+        assertDomainError(NotFoundException.class, ErrorMessage.RESTAURANT_NOT_FOUND,
                 () -> restaurantEmployeeUseCase.saveEmployee(restaurantEmployee));
 
         verifyNoInteractions(restaurantEmployeePersistencePort, externalServicesPort);
     }
 
     @Test
-    @DisplayName("Debería lanzar UserIsNotOwnerRestaurantException si el restaurante es de otro propietario")
-    void saveEmployee_ThrowsUserIsNotOwnerRestaurantException() {
+    @DisplayName("Debería lanzar ForbiddenException USER_NOT_RESTAURANT_OWNER si el restaurante es de otro propietario")
+    void saveEmployee_ThrowsUserNotRestaurantOwner() {
         when(restaurantPersistencePort.getRestaurantById(RESTAURANT_ID)).thenReturn(Optional.of(restaurant));
         when(tokenPort.getUserId()).thenReturn(OTHER_OWNER_ID);
 
-        assertThrows(UserIsNotOwnerRestaurantException.class,
+        assertDomainError(ForbiddenException.class, ErrorMessage.USER_NOT_RESTAURANT_OWNER,
                 () -> restaurantEmployeeUseCase.saveEmployee(restaurantEmployee));
 
         verifyNoInteractions(restaurantEmployeePersistencePort, externalServicesPort);
     }
 
     @Test
-    @DisplayName("Debería lanzar RestaurantEmployeeExistsException si el empleado ya está asociado a un restaurante")
-    void saveEmployee_ThrowsRestaurantEmployeeExistsException() {
+    @DisplayName("Debería lanzar ConflictException EMPLOYEE_ALREADY_ASSIGNED si el empleado ya está asociado a un restaurante")
+    void saveEmployee_ThrowsEmployeeAlreadyAssigned() {
         when(restaurantPersistencePort.getRestaurantById(RESTAURANT_ID)).thenReturn(Optional.of(restaurant));
         when(tokenPort.getUserId()).thenReturn(OWNER_ID);
         when(restaurantEmployeePersistencePort.existsByUserId(EMPLOYEE_ID)).thenReturn(true);
 
-        assertThrows(RestaurantEmployeeExistsException.class,
+        assertDomainError(ConflictException.class, ErrorMessage.EMPLOYEE_ALREADY_ASSIGNED,
                 () -> restaurantEmployeeUseCase.saveEmployee(restaurantEmployee));
 
         verifyNoInteractions(externalServicesPort);
@@ -115,14 +118,14 @@ class RestaurantEmployeeUseCaseTest {
     }
 
     @Test
-    @DisplayName("Debería lanzar UserIsNotEmployeeException si el usuario no tiene rol de Empleado")
-    void saveEmployee_ThrowsUserIsNotEmployeeException() {
+    @DisplayName("Debería lanzar ForbiddenException USER_NOT_EMPLOYEE si el usuario no tiene rol de Empleado")
+    void saveEmployee_ThrowsUserNotEmployee() {
         when(restaurantPersistencePort.getRestaurantById(RESTAURANT_ID)).thenReturn(Optional.of(restaurant));
         when(tokenPort.getUserId()).thenReturn(OWNER_ID);
         when(restaurantEmployeePersistencePort.existsByUserId(EMPLOYEE_ID)).thenReturn(false);
         when(externalServicesPort.isUserEmployee(EMPLOYEE_ID)).thenReturn(false);
 
-        assertThrows(UserIsNotEmployeeException.class,
+        assertDomainError(ForbiddenException.class, ErrorMessage.USER_NOT_EMPLOYEE,
                 () -> restaurantEmployeeUseCase.saveEmployee(restaurantEmployee));
 
         verify(restaurantEmployeePersistencePort, never()).saveEmployee(any(RestaurantEmployee.class));
@@ -141,5 +144,10 @@ class RestaurantEmployeeUseCaseTest {
                 () -> restaurantEmployeeUseCase.saveEmployee(restaurantEmployee));
 
         verify(restaurantEmployeePersistencePort, never()).saveEmployee(any(RestaurantEmployee.class));
+    }
+
+    private void assertDomainError(Class<? extends DomainException> type, ErrorMessage error, Executable executable) {
+        DomainException exception = assertThrows(type, executable);
+        assertEquals(error, exception.getError());
     }
 }

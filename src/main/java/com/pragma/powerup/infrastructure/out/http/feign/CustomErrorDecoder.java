@@ -1,30 +1,48 @@
 package com.pragma.powerup.infrastructure.out.http.feign;
 
-import com.pragma.powerup.infrastructure.exception.*;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.pragma.powerup.infrastructure.exception.ExternalServiceException;
 import feign.Response;
 import feign.codec.ErrorDecoder;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 
-public class CustomErrorDecoder implements ErrorDecoder {
-    @Override
-    public Exception decode(String s, Response response) {
-        HttpStatus status = HttpStatus.valueOf(response.status());
+import java.io.IOException;
+import java.io.InputStream;
 
-        switch (status) {
-            case BAD_REQUEST:
-                return new InvalidDataException();
-            case UNAUTHORIZED:
-                return new UserAuthenticationException();
-            case FORBIDDEN:
-                return new ActionForbiddenException();
-            case NOT_FOUND:
-                return new ResourceNotFoundException();
-            case INTERNAL_SERVER_ERROR:
-                return new ExternalServiceFailureException();
-            case SERVICE_UNAVAILABLE:
-                return new ExternalServiceUnavailableException();
-            default:
-                return new Exception();
+@RequiredArgsConstructor
+public class CustomErrorDecoder implements ErrorDecoder {
+
+    private final ObjectMapper objectMapper;
+
+    @Override
+    public Exception decode(String methodKey, Response response) {
+        HttpStatus remoteStatus = HttpStatus.resolve(response.status());
+        HttpStatus status = remoteStatus != null && remoteStatus.is4xxClientError() ? remoteStatus : HttpStatus.BAD_GATEWAY;
+        JsonNode body = readBody(response);
+
+        String code = text(body, "code", ExternalServiceException.DEFAULT_CODE);
+        String message = text(body, "message",
+                String.format("El servicio externo respondió con el estado %d (%s).", response.status(), methodKey));
+        return new ExternalServiceException(status, code, message);
+    }
+
+    private JsonNode readBody(Response response) {
+        if (response.body() == null) {
+            return null;
         }
+        try (InputStream body = response.body().asInputStream()) {
+            return objectMapper.readTree(body);
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    private String text(JsonNode body, String field, String defaultValue) {
+        if (body == null || !body.hasNonNull(field)) {
+            return defaultValue;
+        }
+        return body.get(field).asText();
     }
 }

@@ -39,7 +39,7 @@ class RestaurantRestControllerValidationTest {
     void getAllRestaurant_InvalidPagination_ReturnsBadRequest(String parameter, String value) throws Exception {
         mockMvc.perform(get("/api/restaurantes").param(parameter, value))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$." + parameter).exists());
+                .andExpect(jsonPath("$.errors." + parameter).exists());
 
         verifyNoInteractions(restaurantHandler);
     }

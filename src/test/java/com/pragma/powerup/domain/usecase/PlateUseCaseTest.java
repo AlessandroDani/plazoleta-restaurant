@@ -1,6 +1,11 @@
 package com.pragma.powerup.domain.usecase;
 
-import com.pragma.powerup.domain.exception.*;
+import com.pragma.powerup.domain.exception.DomainException;
+import com.pragma.powerup.domain.exception.ErrorMessage;
+import com.pragma.powerup.domain.exception.ConflictException;
+import com.pragma.powerup.domain.exception.ForbiddenException;
+import com.pragma.powerup.domain.exception.NotFoundException;
+import org.junit.jupiter.api.function.Executable;
 import com.pragma.powerup.domain.model.Plate;
 import com.pragma.powerup.domain.model.Restaurant;
 import com.pragma.powerup.domain.spi.ICategoryPersistencePort;
@@ -83,8 +88,8 @@ class PlateUseCaseTest {
     }
 
     @Test
-    @DisplayName("Debería lanzar PlateAlreadyExistException si el plato ya existe (primera validación)")
-    void savePlate_ThrowsPlateAlreadyExistException() {
+    @DisplayName("Debería lanzar ConflictException PLATE_ALREADY_EXISTS si el plato ya existe (primera validación)")
+    void savePlate_ThrowsPlateAlreadyExists() {
 
         when(tokenPort.getUserId()).thenReturn(OWNER_ID);
         when(restaurantPersistencePort.getRestaurantById(RESTAURANT_ID)).thenReturn(Optional.of(testRestaurant));
@@ -92,37 +97,37 @@ class PlateUseCaseTest {
         when(platePersistencePort.existsPlateByName(anyString())).thenReturn(true);
 
 
-        assertThrows(PlateAlreadyExistException.class, () -> plateUseCase.savePlate(testPlate));
+        assertDomainError(ConflictException.class, ErrorMessage.PLATE_ALREADY_EXISTS, () -> plateUseCase.savePlate(testPlate));
         verify(platePersistencePort, never()).savePlate(any(Plate.class));
     }
 
     @Test
-    @DisplayName("Debería lanzar RestaurantNotExistException si el restaurante no existe")
-    void savePlate_ThrowsRestaurantNotExistException() {
+    @DisplayName("Debería lanzar NotFoundException RESTAURANT_NOT_FOUND si el restaurante no existe")
+    void savePlate_ThrowsRestaurantNotFound() {
         when(tokenPort.getUserId()).thenReturn(OWNER_ID);
 
         when(restaurantPersistencePort.getRestaurantById(RESTAURANT_ID)).thenReturn(Optional.empty());
 
-        assertThrows(RestaurantNotExistException.class, () -> plateUseCase.savePlate(testPlate));
+        assertDomainError(NotFoundException.class, ErrorMessage.RESTAURANT_NOT_FOUND, () -> plateUseCase.savePlate(testPlate));
         verify(platePersistencePort, never()).existsPlateByName(anyString());
         verify(platePersistencePort, never()).savePlate(any(Plate.class));
     }
 
     @Test
-    @DisplayName("Debería lanzar UserIsNotOwnerRestaurantException si el usuario no es propietario")
-    void savePlate_ThrowsUserIsNotOwnerRestaurantException() {
+    @DisplayName("Debería lanzar ForbiddenException USER_NOT_RESTAURANT_OWNER si el usuario no es propietario")
+    void savePlate_ThrowsUserNotRestaurantOwner() {
         when(tokenPort.getUserId()).thenReturn(OTHER_USER_ID);
         when(restaurantPersistencePort.getRestaurantById(RESTAURANT_ID)).thenReturn(Optional.of(testRestaurant));
 
 
-        assertThrows(UserIsNotOwnerRestaurantException.class, () -> plateUseCase.savePlate(testPlate));
+        assertDomainError(ForbiddenException.class, ErrorMessage.USER_NOT_RESTAURANT_OWNER, () -> plateUseCase.savePlate(testPlate));
         verify(platePersistencePort, never()).existsPlateByName(anyString());
         verify(platePersistencePort, never()).savePlate(any(Plate.class));
     }
 
     @Test
-    @DisplayName("Debería lanzar CategoryNotFoundException si la categoría del plato no existe")
-    void savePlate_ThrowsCategoryNotFoundException() {
+    @DisplayName("Debería lanzar NotFoundException CATEGORY_NOT_FOUND si la categoría del plato no existe")
+    void savePlate_ThrowsCategoryNotFound() {
         Long invalidCategoryId = 999L;
         Long originalCategoryId = testPlate.getIdCategory();
         testPlate.setIdCategory(invalidCategoryId);
@@ -132,7 +137,7 @@ class PlateUseCaseTest {
 
         when(categoryPersistencePort.existsCategoryById(invalidCategoryId)).thenReturn(false);
 
-        assertThrows(CategoryNotFoundException.class, () -> plateUseCase.savePlate(testPlate));
+        assertDomainError(NotFoundException.class, ErrorMessage.CATEGORY_NOT_FOUND, () -> plateUseCase.savePlate(testPlate));
 
         verify(categoryPersistencePort, times(1)).existsCategoryById(invalidCategoryId);
         verify(platePersistencePort, never()).existsPlateByName(anyString());
@@ -190,20 +195,20 @@ class PlateUseCaseTest {
     }
 
     @Test
-    @DisplayName("Debería lanzar PlateNotFoundException si el plato a actualizar no existe")
-    void updatePlate_ThrowsPlateNotFoundException() {
+    @DisplayName("Debería lanzar NotFoundException PLATE_NOT_FOUND si el plato a actualizar no existe")
+    void updatePlate_ThrowsPlateNotFound() {
 
         Long plateId = 5L;
         when(platePersistencePort.getPlateById(plateId)).thenReturn(Optional.empty());
 
-        assertThrows(PlateNotFoundException.class, () -> plateUseCase.updatePlate(10000L, "Desc", plateId));
+        assertDomainError(NotFoundException.class, ErrorMessage.PLATE_NOT_FOUND, () -> plateUseCase.updatePlate(10000L, "Desc", plateId));
         verify(restaurantPersistencePort, never()).getRestaurantById(anyLong());
         verify(platePersistencePort, never()).updatePlate(any(Plate.class));
     }
 
     @Test
-    @DisplayName("Debería lanzar UserIsNotOwnerRestaurantException si otro usuario intenta actualizar el plato")
-    void updatePlate_ThrowsUserIsNotOwnerRestaurantException() {
+    @DisplayName("Debería lanzar ForbiddenException USER_NOT_RESTAURANT_OWNER si otro usuario intenta actualizar el plato")
+    void updatePlate_ThrowsUserNotRestaurantOwner() {
         Long plateId = 5L;
         Plate existingPlate = new Plate();
         existingPlate.setId(plateId);
@@ -213,7 +218,7 @@ class PlateUseCaseTest {
         when(restaurantPersistencePort.getRestaurantById(RESTAURANT_ID)).thenReturn(Optional.of(testRestaurant));
         when(platePersistencePort.getPlateById(plateId)).thenReturn(Optional.of(existingPlate));
 
-        assertThrows(UserIsNotOwnerRestaurantException.class, () -> plateUseCase.updatePlate(10000L, "Desc", plateId));
+        assertDomainError(ForbiddenException.class, ErrorMessage.USER_NOT_RESTAURANT_OWNER, () -> plateUseCase.updatePlate(10000L, "Desc", plateId));
         verify(platePersistencePort, never()).updatePlate(any(Plate.class));
     }
 
@@ -261,23 +266,23 @@ class PlateUseCaseTest {
     }
 
     @Test
-    @DisplayName("Debería lanzar PlateNotFoundException si el plato a cambiar estado no existe")
-    void updateActivePlate_ThrowsPlateNotFoundException() {
+    @DisplayName("Debería lanzar NotFoundException PLATE_NOT_FOUND si el plato a cambiar estado no existe")
+    void updateActivePlate_ThrowsPlateNotFound() {
         Long nonExistentPlateId = 99L;
         boolean newStatus = true;
 
 
         when(platePersistencePort.getPlateById(nonExistentPlateId)).thenReturn(Optional.empty());
 
-        assertThrows(PlateNotFoundException.class,
+        assertDomainError(NotFoundException.class, ErrorMessage.PLATE_NOT_FOUND,
                 () -> plateUseCase.updateActivePlate(newStatus, nonExistentPlateId));
 
         verify(platePersistencePort, never()).updatePlate(any(Plate.class));
     }
 
     @Test
-    @DisplayName("Debería lanzar UserIsNotOwnerRestaurantException si un usuario que no es propietario intenta cambiar el estado")
-    void updateActivePlate_ThrowsUserIsNotOwnerRestaurantException() {
+    @DisplayName("Debería lanzar ForbiddenException USER_NOT_RESTAURANT_OWNER si un usuario que no es propietario intenta cambiar el estado")
+    void updateActivePlate_ThrowsUserNotRestaurantOwner() {
         Long plateId = 5L;
         boolean newStatus = false;
 
@@ -290,7 +295,7 @@ class PlateUseCaseTest {
         when(restaurantPersistencePort.getRestaurantById(RESTAURANT_ID)).thenReturn(Optional.of(testRestaurant));
         when(platePersistencePort.getPlateById(plateId)).thenReturn(Optional.of(existingPlate));
 
-        assertThrows(UserIsNotOwnerRestaurantException.class,
+        assertDomainError(ForbiddenException.class, ErrorMessage.USER_NOT_RESTAURANT_OWNER,
                 () -> plateUseCase.updateActivePlate(newStatus, plateId));
 
         assertTrue(existingPlate.isActive());
@@ -344,8 +349,8 @@ class PlateUseCaseTest {
     }
 
     @Test
-    @DisplayName("Debería lanzar RestaurantNotExistException si el restaurante no existe al buscar platos")
-    void getPlatesByRestaurant_ThrowsRestaurantNotExistException() {
+    @DisplayName("Debería lanzar NotFoundException RESTAURANT_NOT_FOUND si el restaurante no existe al buscar platos")
+    void getPlatesByRestaurant_ThrowsRestaurantNotFound() {
         Long nonExistentRestaurantId = 99L;
         int page = 0;
         int size = 10;
@@ -353,11 +358,8 @@ class PlateUseCaseTest {
 
         when(restaurantPersistencePort.getRestaurantById(nonExistentRestaurantId)).thenReturn(Optional.empty());
 
-        assertThrows(
-                RestaurantNotExistException.class,
-                () -> plateUseCase.getPlatesByRestaurant(nonExistentRestaurantId, page, size, category),
-                "Debería lanzar RestaurantNotExistException si el restaurante no es encontrado."
-        );
+        assertDomainError(NotFoundException.class, ErrorMessage.RESTAURANT_NOT_FOUND,
+                () -> plateUseCase.getPlatesByRestaurant(nonExistentRestaurantId, page, size, category));
 
         verify(restaurantPersistencePort).getRestaurantById(nonExistentRestaurantId);
         verify(platePersistencePort, never()).getPlatesByRestaurant(anyLong(), anyInt(), anyInt(), anyString());
@@ -380,8 +382,8 @@ class PlateUseCaseTest {
     }
 
     @Test
-    @DisplayName("Debería lanzar CategoryNotFoundException si se filtra por una categoría que no existe")
-    void getPlatesByRestaurant_WithNonExistentCategory_ThrowsCategoryNotFoundException() {
+    @DisplayName("Debería lanzar NotFoundException CATEGORY_NOT_FOUND si se filtra por una categoría que no existe")
+    void getPlatesByRestaurant_WithNonExistentCategory_ThrowsCategoryNotFound() {
         int page = 0;
         int size = 10;
         String category = "Inexistente";
@@ -389,10 +391,14 @@ class PlateUseCaseTest {
         when(restaurantPersistencePort.getRestaurantById(RESTAURANT_ID)).thenReturn(Optional.of(testRestaurant));
         when(categoryPersistencePort.existByName(category)).thenReturn(false);
 
-        assertThrows(CategoryNotFoundException.class,
+        assertDomainError(NotFoundException.class, ErrorMessage.CATEGORY_NOT_FOUND,
                 () -> plateUseCase.getPlatesByRestaurant(RESTAURANT_ID, page, size, category));
 
         verify(platePersistencePort, never()).getPlatesByRestaurant(anyLong(), anyInt(), anyInt(), any());
     }
 
+    private void assertDomainError(Class<? extends DomainException> type, ErrorMessage error, Executable executable) {
+        DomainException exception = assertThrows(type, executable);
+        assertEquals(error, exception.getError());
+    }
 }

@@ -1,6 +1,12 @@
 package com.pragma.powerup.domain.usecase;
 
-import com.pragma.powerup.domain.exception.*;
+import com.pragma.powerup.domain.exception.DomainException;
+import com.pragma.powerup.domain.exception.ErrorMessage;
+import com.pragma.powerup.domain.exception.ConflictException;
+import com.pragma.powerup.domain.exception.DomainValidationException;
+import com.pragma.powerup.domain.exception.ForbiddenException;
+import com.pragma.powerup.domain.exception.NotFoundException;
+import org.junit.jupiter.api.function.Executable;
 import com.pragma.powerup.domain.model.*;
 import com.pragma.powerup.domain.spi.*;
 import org.junit.jupiter.api.BeforeEach;
@@ -163,8 +169,8 @@ class OrderUseCaseTest {
     }
 
     @Test
-    @DisplayName("Debería lanzar RestaurantNotExistException si el restaurante no existe")
-    void saveOrder_ThrowsRestaurantNotExistException() {
+    @DisplayName("Debería lanzar NotFoundException RESTAURANT_NOT_FOUND si el restaurante no existe")
+    void saveOrder_ThrowsRestaurantNotFound() {
         Long nonExistentRestaurantId = 99L;
 
         OrderPlate op1 = new OrderPlate();
@@ -179,15 +185,15 @@ class OrderUseCaseTest {
         when(tokenPort.getUserId()).thenReturn(CLIENT_ID);
         when(restaurantPersistencePort.getRestaurantById(nonExistentRestaurantId)).thenReturn(Optional.empty());
 
-        assertThrows(RestaurantNotExistException.class, () -> orderUseCase.saveOrder(localTestOrder));
+        assertDomainError(NotFoundException.class, ErrorMessage.RESTAURANT_NOT_FOUND, () -> orderUseCase.saveOrder(localTestOrder));
 
         verify(orderPersistencePort, never()).hasActiveOrder(anyLong());
         verify(orderPersistencePort, never()).saveOrder(any(Order.class));
     }
 
     @Test
-    @DisplayName("Debería lanzar UserHasActiveOrderException si el cliente ya tiene una orden activa")
-    void saveOrder_ThrowsUserHasActiveOrderException() {
+    @DisplayName("Debería lanzar ConflictException USER_HAS_ACTIVE_ORDER si el cliente ya tiene una orden activa")
+    void saveOrder_ThrowsUserHasActiveOrder() {
         OrderPlate op1 = new OrderPlate();
         op1.setIdPlate(PLATE_ID_1);
         op1.setQuantity(4);
@@ -201,7 +207,7 @@ class OrderUseCaseTest {
         when(orderPersistencePort.hasActiveOrder(CLIENT_ID)).thenReturn(true);
 
 
-        assertThrows(UserHasActiveOrderException.class, () -> orderUseCase.saveOrder(localTestOrder));
+        assertDomainError(ConflictException.class, ErrorMessage.USER_HAS_ACTIVE_ORDER, () -> orderUseCase.saveOrder(localTestOrder));
 
         verify(orderPersistencePort, times(1)).hasActiveOrder(CLIENT_ID);
         verify(platePersistencePort, never()).getPlateById(anyLong());
@@ -209,7 +215,7 @@ class OrderUseCaseTest {
     }
 
     @Test
-    @DisplayName("Debería lanzar PlateNotAvailableException si un plato no pertenece al restaurante")
+    @DisplayName("Debería lanzar DomainValidationException PLATE_NOT_AVAILABLE si un plato no pertenece al restaurante")
     void saveOrder_ThrowsPlateBelongsToAnotherRestaurantException() {
         OrderPlate op1 = new OrderPlate();
         op1.setIdPlate(PLATE_ID_1);
@@ -230,7 +236,7 @@ class OrderUseCaseTest {
         when(platePersistencePort.getPlatesIdsByRestaurant(RESTAURANT_ID))
                 .thenReturn(List.of(999L));
 
-        assertThrows(PlateNotAvailableException.class, () -> orderUseCase.saveOrder(localTestOrder));
+        assertDomainError(DomainValidationException.class, ErrorMessage.PLATE_NOT_AVAILABLE, () -> orderUseCase.saveOrder(localTestOrder));
 
         verify(orderPersistencePort, never()).saveOrder(any(Order.class));
     }
@@ -316,18 +322,18 @@ class OrderUseCaseTest {
     }
 
     @Test
-    @DisplayName("Debería lanzar OrderNotFoundException si la orden no existe al asignar")
+    @DisplayName("Debería lanzar NotFoundException ORDER_NOT_FOUND si la orden no existe al asignar")
     void assignOrderAndChangeStatus_ThrowsOrderNotFound() {
         when(orderPersistencePort.getOrderById(ORDER_ID)).thenReturn(Optional.empty());
         when(tokenPort.getUserId()).thenReturn(EMPLOYEE_ID); // Se necesita para el checkOrder
 
-        assertThrows(OrderNotFoundException.class, () -> orderUseCase.transitionToPreparation(ORDER_ID));
+        assertDomainError(NotFoundException.class, ErrorMessage.ORDER_NOT_FOUND, () -> orderUseCase.transitionToPreparation(ORDER_ID));
 
         verify(orderPersistencePort, never()).saveOrder(any(Order.class));
     }
 
     @Test
-    @DisplayName("Debería lanzar OrderNotInPendingStatusException si el estado no es PENDIENTE")
+    @DisplayName("Debería lanzar ConflictException ORDER_NOT_PENDING si el estado no es PENDIENTE")
     void assignOrderAndChangeStatus_ThrowsNotInPending() {
         testOrder.setStatus(OrderStatus.READY);
 
@@ -335,7 +341,7 @@ class OrderUseCaseTest {
         when(tokenPort.getUserId()).thenReturn(EMPLOYEE_ID);
         when(restaurantEmployeePersistencePort.getEmployee(EMPLOYEE_ID)).thenReturn(Optional.of(testEmployee));
 
-        assertThrows(OrderNotInPendingStatusException.class, () -> orderUseCase.transitionToPreparation(ORDER_ID));
+        assertDomainError(ConflictException.class, ErrorMessage.ORDER_NOT_PENDING, () -> orderUseCase.transitionToPreparation(ORDER_ID));
 
         verify(orderPersistencePort, never()).saveOrder(any(Order.class));
     }
@@ -366,7 +372,7 @@ class OrderUseCaseTest {
     }
 
     @Test
-    @DisplayName("Debería lanzar OrderNotInPreparationStatusException si el estado no es EN_PREPARACION")
+    @DisplayName("Debería lanzar ConflictException ORDER_NOT_IN_PREPARATION si el estado no es EN_PREPARACION")
     void notifyOrderReady_ThrowsNotInPreparation() {
         testOrder.setStatus(OrderStatus.PENDING);
 
@@ -374,14 +380,14 @@ class OrderUseCaseTest {
         when(tokenPort.getUserId()).thenReturn(EMPLOYEE_ID);
         when(restaurantEmployeePersistencePort.getEmployee(EMPLOYEE_ID)).thenReturn(Optional.of(testEmployee));
 
-        assertThrows(OrderNotInPreparationStatusException.class, () -> orderUseCase.transitionToReady(ORDER_ID));
+        assertDomainError(ConflictException.class, ErrorMessage.ORDER_NOT_IN_PREPARATION, () -> orderUseCase.transitionToReady(ORDER_ID));
 
         verify(externalServicesPort, never()).sendSms(anyString(), anyString());
         verify(orderPersistencePort, never()).saveOrder(any(Order.class));
     }
 
     @Test
-    @DisplayName("HU14.1: Debería lanzar EmployeeNotAssignedToOrderException si otro empleado del mismo restaurante marca el pedido como LISTO")
+    @DisplayName("HU14.1: Debería lanzar ForbiddenException EMPLOYEE_NOT_ASSIGNED_TO_ORDER si otro empleado del mismo restaurante marca el pedido como LISTO")
     void notifyOrderReady_ThrowsWhenEmployeeIsNotAssigned() {
         Long assignedEmployeeId = 301L;
         testOrder.setStatus(OrderStatus.IN_PREPARATION);
@@ -391,7 +397,7 @@ class OrderUseCaseTest {
         when(tokenPort.getUserId()).thenReturn(EMPLOYEE_ID);
         when(restaurantEmployeePersistencePort.getEmployee(EMPLOYEE_ID)).thenReturn(Optional.of(testEmployee));
 
-        assertThrows(EmployeeNotAssignedToOrderException.class, () -> orderUseCase.transitionToReady(ORDER_ID));
+        assertDomainError(ForbiddenException.class, ErrorMessage.EMPLOYEE_NOT_ASSIGNED_TO_ORDER, () -> orderUseCase.transitionToReady(ORDER_ID));
 
         assertEquals(OrderStatus.IN_PREPARATION, testOrder.getStatus());
         assertNull(testOrder.getSecurityPin());
@@ -424,7 +430,7 @@ class OrderUseCaseTest {
     }
 
     @Test
-    @DisplayName("Debería lanzar OrderHasIncorrectPinException si el PIN es incorrecto")
+    @DisplayName("Debería lanzar ConflictException ORDER_INCORRECT_PIN si el PIN es incorrecto")
     void transitionToDelivered_ThrowsIncorrectPin() {
         testOrder.setStatus(OrderStatus.READY);
         testOrder.setSecurityPin(SECURITY_PIN);
@@ -434,13 +440,13 @@ class OrderUseCaseTest {
         when(tokenPort.getUserId()).thenReturn(EMPLOYEE_ID);
         when(restaurantEmployeePersistencePort.getEmployee(EMPLOYEE_ID)).thenReturn(Optional.of(testEmployee));
 
-        assertThrows(OrderHasIncorrectPinException.class, () -> orderUseCase.transitionToDelivered(ORDER_ID, incorrectPin));
+        assertDomainError(ConflictException.class, ErrorMessage.ORDER_INCORRECT_PIN, () -> orderUseCase.transitionToDelivered(ORDER_ID, incorrectPin));
 
         verify(orderPersistencePort, never()).saveOrder(any(Order.class));
         verify(externalServicesPort, never()).saveOrderTrace(any(Traceability.class));
     }
 
-    @ParameterizedTest(name = "Debería lanzar OrderNotInReadyStatusException al entregar un pedido en estado {0} (aún sin PIN)")
+    @ParameterizedTest(name = "Debería lanzar ConflictException ORDER_NOT_READY al entregar un pedido en estado {0} (aún sin PIN)")
     @EnumSource(value = OrderStatus.class, names = {"PENDING", "IN_PREPARATION", "CANCELED"})
     void transitionToDelivered_ThrowsNotInReady_WhenOrderHasNoPinYet(OrderStatus status) {
         testOrder.setStatus(status);
@@ -450,7 +456,7 @@ class OrderUseCaseTest {
         when(tokenPort.getUserId()).thenReturn(EMPLOYEE_ID);
         when(restaurantEmployeePersistencePort.getEmployee(EMPLOYEE_ID)).thenReturn(Optional.of(testEmployee));
 
-        assertThrows(OrderNotInReadyStatusException.class, () -> orderUseCase.transitionToDelivered(ORDER_ID, SECURITY_PIN));
+        assertDomainError(ConflictException.class, ErrorMessage.ORDER_NOT_READY, () -> orderUseCase.transitionToDelivered(ORDER_ID, SECURITY_PIN));
 
         verify(orderPersistencePort, never()).saveOrder(any(Order.class));
         verify(externalServicesPort, never()).saveOrderTrace(any(Traceability.class));
@@ -467,7 +473,7 @@ class OrderUseCaseTest {
         when(tokenPort.getUserId()).thenReturn(EMPLOYEE_ID);
         when(restaurantEmployeePersistencePort.getEmployee(EMPLOYEE_ID)).thenReturn(Optional.of(testEmployee));
 
-        assertThrows(OrderNotInReadyStatusException.class, () -> orderUseCase.transitionToDelivered(ORDER_ID, incorrectPin));
+        assertDomainError(ConflictException.class, ErrorMessage.ORDER_NOT_READY, () -> orderUseCase.transitionToDelivered(ORDER_ID, incorrectPin));
 
         verify(orderPersistencePort, never()).saveOrder(any(Order.class));
     }
@@ -515,7 +521,7 @@ class OrderUseCaseTest {
     }
 
     @Test
-    @DisplayName("Debería lanzar ClientIsNotOrderOwnerException si el cliente no es el dueño")
+    @DisplayName("Debería lanzar ForbiddenException CLIENT_NOT_ORDER_OWNER si el cliente no es el dueño")
     void transitionToCanceled_ThrowsNotOwner() {
         Long anotherClientId = 999L;
         testOrder.setStatus(OrderStatus.PENDING);
@@ -524,13 +530,13 @@ class OrderUseCaseTest {
         when(orderPersistencePort.getOrderById(ORDER_ID)).thenReturn(Optional.of(testOrder));
         when(tokenPort.getUserId()).thenReturn(anotherClientId);
 
-        assertThrows(ClientIsNotOrderOwnerException.class, () -> orderUseCase.transitionToCanceled(ORDER_ID));
+        assertDomainError(ForbiddenException.class, ErrorMessage.CLIENT_NOT_ORDER_OWNER, () -> orderUseCase.transitionToCanceled(ORDER_ID));
 
         verify(orderPersistencePort, never()).saveOrder(any(Order.class));
         verify(externalServicesPort, never()).sendSms(anyString(), anyString());
     }
 
-    @ParameterizedTest(name = "HU16.3: Debería lanzar OrderCannotBeCanceledException al cancelar un pedido en estado {0}, sin guardar ni llamar a otros servicios")
+    @ParameterizedTest(name = "HU16.3: Debería lanzar ConflictException ORDER_CANNOT_BE_CANCELED al cancelar un pedido en estado {0}, sin guardar ni llamar a otros servicios")
     @EnumSource(value = OrderStatus.class, names = {"IN_PREPARATION", "READY", "DELIVERED", "CANCELED"})
     void transitionToCanceled_NotPending_ThrowsCannotBeCanceled(OrderStatus status) {
         testOrder.setStatus(status);
@@ -539,7 +545,7 @@ class OrderUseCaseTest {
         when(orderPersistencePort.getOrderById(ORDER_ID)).thenReturn(Optional.of(testOrder));
         when(tokenPort.getUserId()).thenReturn(CLIENT_ID);
 
-        assertThrows(OrderCannotBeCanceledException.class,
+        assertDomainError(ConflictException.class, ErrorMessage.ORDER_CANNOT_BE_CANCELED,
                 () -> orderUseCase.transitionToCanceled(ORDER_ID));
 
         assertEquals(status, testOrder.getStatus());
@@ -572,7 +578,7 @@ class OrderUseCaseTest {
     }
 
     @Test
-    @DisplayName("Debería lanzar ClientIsNotOrderOwnerException si el usuario no es el dueño al pedir trazabilidad")
+    @DisplayName("Debería lanzar ForbiddenException CLIENT_NOT_ORDER_OWNER si el usuario no es el dueño al pedir trazabilidad")
     void getTracesByOrderId_IsNotOwner_Throws() {
         Long anotherUserId = 999L;
         testOrder.setIdClient(CLIENT_ID);
@@ -580,7 +586,7 @@ class OrderUseCaseTest {
         when(orderPersistencePort.getOrderById(ORDER_ID)).thenReturn(Optional.of(testOrder));
         when(tokenPort.getUserId()).thenReturn(anotherUserId);
 
-        assertThrows(ClientIsNotOrderOwnerException.class, () -> orderUseCase.getTracesByOrderId(ORDER_ID));
+        assertDomainError(ForbiddenException.class, ErrorMessage.CLIENT_NOT_ORDER_OWNER, () -> orderUseCase.getTracesByOrderId(ORDER_ID));
 
         verify(externalServicesPort, never()).getTracesByOrderId(anyLong());
     }
@@ -602,7 +608,7 @@ class OrderUseCaseTest {
     }
 
     @Test
-    @DisplayName("Debería lanzar UserIsNotOwnerRestaurantException si no es el dueño al pedir ranking")
+    @DisplayName("Debería lanzar ForbiddenException USER_NOT_RESTAURANT_OWNER si no es el dueño al pedir ranking")
     void getEmployeePerformances_ThrowsNotOwner() {
         Long anotherUserId = 999L;
         testRestaurant.setIdOwner(CLIENT_ID);
@@ -610,7 +616,7 @@ class OrderUseCaseTest {
         when(restaurantPersistencePort.getRestaurantById(RESTAURANT_ID)).thenReturn(Optional.of(testRestaurant));
         when(tokenPort.getUserId()).thenReturn(anotherUserId);
 
-        assertThrows(UserIsNotOwnerRestaurantException.class, () -> orderUseCase.getEmployeePerformances(RESTAURANT_ID));
+        assertDomainError(ForbiddenException.class, ErrorMessage.USER_NOT_RESTAURANT_OWNER, () -> orderUseCase.getEmployeePerformances(RESTAURANT_ID));
 
         verify(externalServicesPort, never()).getEmployeePerformance(anyLong());
     }
@@ -638,4 +644,8 @@ class OrderUseCaseTest {
         return user;
     }
 
+    private void assertDomainError(Class<? extends DomainException> type, ErrorMessage error, Executable executable) {
+        DomainException exception = assertThrows(type, executable);
+        assertEquals(error, exception.getError());
+    }
 }

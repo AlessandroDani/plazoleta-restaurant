@@ -1,6 +1,7 @@
 package com.pragma.powerup.domain.model;
 
-import com.pragma.powerup.domain.exception.InvalidStatusParameterException;
+import com.pragma.powerup.domain.exception.DomainValidationException;
+import com.pragma.powerup.domain.exception.ErrorMessage;
 
 public enum OrderStatus {
     PENDING,
@@ -33,7 +34,7 @@ public enum OrderStatus {
         try {
             return OrderStatus.valueOf(upperDbValue);
         } catch (IllegalArgumentException e) {
-            throw new InvalidStatusParameterException();
+            throw new DomainValidationException(ErrorMessage.INVALID_ORDER_STATUS, dbValue);
         }
     }
 }

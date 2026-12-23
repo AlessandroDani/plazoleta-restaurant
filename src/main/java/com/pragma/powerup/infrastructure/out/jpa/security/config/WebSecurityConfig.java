@@ -18,6 +18,7 @@ public class WebSecurityConfig {
 
     private final JwtFilter jwtFilter;
     private final CustomAccessDeniedHandler customAccessDeniedHandler;
+    private final AuthExceptionEntryPoint authExceptionEntryPoint;
 
     private static final String ADMIN = RoleEnum.ADMIN.getDbName();
     private static final String OWNER = RoleEnum.OWNER.getDbName();
@@ -31,6 +32,7 @@ public class WebSecurityConfig {
                 .cors().and()
                 .sessionManagement().sessionCreationPolicy(SessionCreationPolicy.STATELESS).and()
                 .exceptionHandling()
+                .authenticationEntryPoint(authExceptionEntryPoint)
                 .accessDeniedHandler(customAccessDeniedHandler)
                 .and()
                 .authorizeRequests()

@@ -3,7 +3,7 @@ package com.pragma.powerup.infrastructure.input.rest;
 import com.pragma.powerup.application.dto.request.OrderRequestDto;
 import com.pragma.powerup.application.handler.IOrderHandler;
 import com.pragma.powerup.domain.model.OrderStatus;
-import com.pragma.powerup.infrastructure.exceptionhandler.ExceptionResponse;
+import com.pragma.powerup.domain.exception.ErrorMessage;
 import com.pragma.powerup.infrastructure.out.jpa.converter.OrderStatusStringConverter;
 import com.pragma.powerup.infrastructure.out.jpa.security.config.JwtUtil;
 import org.junit.jupiter.api.DisplayName;
@@ -47,7 +47,7 @@ class OrderRestControllerValidationTest {
     void saveOrder_WithoutPlates_ReturnsBadRequest(String body) throws Exception {
         mockMvc.perform(post("/api/pedidos").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.plates").value("El pedido debe incluir al menos un plato"));
+                .andExpect(jsonPath("$.errors.plates").value("El pedido debe incluir al menos un plato"));
 
         verifyNoInteractions(orderHandler);
     }
@@ -67,7 +67,8 @@ class OrderRestControllerValidationTest {
     void getAllOrders_UnknownStatus_ReturnsBadRequest() throws Exception {
         mockMvc.perform(get("/api/pedidos").param("status", "XYZ"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value(ExceptionResponse.STATUS_NOT_VALID.getMessage()));
+                .andExpect(jsonPath("$.code").value(ErrorMessage.INVALID_ORDER_STATUS.name()))
+                .andExpect(jsonPath("$.message").value(ErrorMessage.INVALID_ORDER_STATUS.format("XYZ")));
 
         verifyNoInteractions(orderHandler);
     }
@@ -87,7 +88,7 @@ class OrderRestControllerValidationTest {
     void getAllOrders_InvalidPagination_ReturnsBadRequest(String parameter, String value) throws Exception {
         mockMvc.perform(get("/api/pedidos").param(parameter, value))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$." + parameter).exists());
+                .andExpect(jsonPath("$.errors." + parameter).exists());
 
         verifyNoInteractions(orderHandler);
     }

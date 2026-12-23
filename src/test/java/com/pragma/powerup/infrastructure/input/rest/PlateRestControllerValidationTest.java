@@ -44,7 +44,7 @@ class PlateRestControllerValidationTest {
     void updateStatus_WithoutActive_ReturnsBadRequest(String body) throws Exception {
         mockMvc.perform(patch("/api/platos/3").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.active").value("El estado es obligatorio"));
+                .andExpect(jsonPath("$.errors.active").value("El estado es obligatorio"));
 
         verifyNoInteractions(plateHandler);
     }
@@ -68,7 +68,7 @@ class PlateRestControllerValidationTest {
     void getPlatesByRestaurant_InvalidPagination_ReturnsBadRequest(String parameter, String value) throws Exception {
         mockMvc.perform(get("/api/platos").param("restaurantId", "1").param(parameter, value))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$." + parameter).exists());
+                .andExpect(jsonPath("$.errors." + parameter).exists());
 
         verifyNoInteractions(plateHandler);
     }
