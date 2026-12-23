@@ -1,5 +1,6 @@
 package com.pragma.powerup.infrastructure.out.http.config;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.pragma.powerup.infrastructure.out.http.feign.CustomErrorDecoder;
 import feign.RequestInterceptor;
 import feign.codec.ErrorDecoder;
@@ -26,8 +27,8 @@ public class FeignClientConfiguration {
     }
 
     @Bean
-    public ErrorDecoder errorDecoder() {
-        return new CustomErrorDecoder();
+    public ErrorDecoder errorDecoder(ObjectMapper objectMapper) {
+        return new CustomErrorDecoder(objectMapper);
     }
 
 }
