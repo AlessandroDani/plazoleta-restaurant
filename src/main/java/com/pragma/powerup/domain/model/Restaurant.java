@@ -1,7 +1,8 @@
 package com.pragma.powerup.domain.model;
 
-import com.pragma.powerup.domain.exception.PlateNotAvailableException;
-import com.pragma.powerup.domain.exception.UserIsNotOwnerRestaurantException;
+import com.pragma.powerup.domain.exception.DomainValidationException;
+import com.pragma.powerup.domain.exception.ErrorMessage;
+import com.pragma.powerup.domain.exception.ForbiddenException;
 
 import java.util.List;
 import java.util.Objects;
@@ -104,14 +105,14 @@ public class Restaurant {
     public void validatePlateList(List<OrderPlate> plates, List<Long> listIds){
         for(OrderPlate orderPlate : plates){
             if(!listIds.contains(orderPlate.getIdPlate())){
-                throw new PlateNotAvailableException();
+                throw new DomainValidationException(ErrorMessage.PLATE_NOT_AVAILABLE, orderPlate.getIdPlate());
             }
         }
     }
 
     public void validateOwner(Long userId) {
         if (!Objects.equals(this.idOwner, userId)) {
-            throw new UserIsNotOwnerRestaurantException();
+            throw new ForbiddenException(ErrorMessage.USER_NOT_RESTAURANT_OWNER);
         }
     }
 }

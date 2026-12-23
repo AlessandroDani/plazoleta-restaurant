@@ -1,7 +1,10 @@
 package com.pragma.powerup.domain.usecase;
 
 import com.pragma.powerup.domain.api.IOrderServicePort;
-import com.pragma.powerup.domain.exception.*;
+import com.pragma.powerup.domain.exception.ConflictException;
+import com.pragma.powerup.domain.exception.ErrorMessage;
+import com.pragma.powerup.domain.exception.ForbiddenException;
+import com.pragma.powerup.domain.exception.NotFoundException;
 import com.pragma.powerup.domain.model.*;
 import com.pragma.powerup.domain.spi.*;
 
@@ -41,8 +44,7 @@ public class OrderUseCase implements IOrderServicePort {
     @Override
     public List<Order> getOrdersByStatus(OrderStatus status, int page, int size) {
         Long userId = getUserIdFromToken();
-        RestaurantEmployee employee = restaurantEmployeePersistencePort.getEmployee(userId)
-                .orElseThrow(UserNotAssignRestaurant::new);
+        RestaurantEmployee employee = findEmployee(userId);
         return orderPersistencePort.getOrdersByRestaurantAndStatus(employee.getIdRestaurant(), status, page, size);
     }
 
@@ -77,8 +79,7 @@ public class OrderUseCase implements IOrderServicePort {
 
     @Override
     public void transitionToCanceled(Long orderId) {
-        Order order = orderPersistencePort.getOrderById(orderId)
-                .orElseThrow(OrderNotFoundException::new);
+        Order order = findOrder(orderId);
         order.isOwner(getUserIdFromToken());
         order.assignToCanceled();
         orderPersistencePort.saveOrder(order);
@@ -89,24 +90,21 @@ public class OrderUseCase implements IOrderServicePort {
 
     @Override
     public List<Traceability> getTracesByOrderId(Long orderId) {
-        Order order = orderPersistencePort.getOrderById(orderId)
-                .orElseThrow(OrderNotFoundException::new);
+        Order order = findOrder(orderId);
         order.isOwner(getUserIdFromToken());
         return externalServicesPort.getTracesByOrderId(orderId);
     }
 
     @Override
     public List<EmployeePerformance> getEmployeePerformances(Long restaurantId) {
-        Restaurant restaurant = restaurantPersistencePort.getRestaurantById(restaurantId).
-                orElseThrow(RestaurantNotExistException::new);
+        Restaurant restaurant = validateRestaurant(restaurantId);
         restaurant.validateOwner(getUserIdFromToken());
         return externalServicesPort.getEmployeePerformance(restaurantId);
     }
 
     @Override
     public List<OrderEfficiency> getOrderMetrics(Long restaurantId) {
-        Restaurant restaurant = restaurantPersistencePort.getRestaurantById(restaurantId).
-                orElseThrow(RestaurantNotExistException::new);
+        Restaurant restaurant = validateRestaurant(restaurantId);
         restaurant.validateOwner(getUserIdFromToken());
         return externalServicesPort.getOrderEfficiency(restaurantId);
     }
@@ -126,22 +124,30 @@ public class OrderUseCase implements IOrderServicePort {
 
     private Restaurant validateRestaurant(Long idRestaurant) {
         return restaurantPersistencePort.getRestaurantById(idRestaurant)
-                .orElseThrow(RestaurantNotExistException::new);
+                .orElseThrow(() -> new NotFoundException(ErrorMessage.RESTAURANT_NOT_FOUND, idRestaurant));
+    }
+
+    private Order findOrder(Long orderId) {
+        return orderPersistencePort.getOrderById(orderId)
+                .orElseThrow(() -> new NotFoundException(ErrorMessage.ORDER_NOT_FOUND, orderId));
+    }
+
+    private RestaurantEmployee findEmployee(Long userId) {
+        return restaurantEmployeePersistencePort.getEmployee(userId)
+                .orElseThrow(() -> new ForbiddenException(ErrorMessage.USER_NOT_ASSIGNED_TO_RESTAURANT));
     }
 
     private void validateOrderStatus(Long userId) {
         if (orderPersistencePort.hasActiveOrder(userId)) {
-            throw new UserHasActiveOrderException();
+            throw new ConflictException(ErrorMessage.USER_HAS_ACTIVE_ORDER);
         }
     }
 
     private Order validateOrder(Long orderId, Long userId) {
-        Order order = orderPersistencePort.getOrderById(orderId)
-                .orElseThrow(OrderNotFoundException::new);
-        RestaurantEmployee employee = restaurantEmployeePersistencePort.getEmployee(userId)
-                .orElseThrow(UserNotAssignRestaurant::new);
+        Order order = findOrder(orderId);
+        RestaurantEmployee employee = findEmployee(userId);
         if (!order.getIdRestaurant().equals(employee.getIdRestaurant())) {
-            throw new EmployeeDoesNotBelongToRestaurantException();
+            throw new ForbiddenException(ErrorMessage.EMPLOYEE_NOT_IN_RESTAURANT);
         }
         return order;
     }

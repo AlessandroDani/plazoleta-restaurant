@@ -1,6 +1,8 @@
 package com.pragma.powerup.domain.model;
 
-import com.pragma.powerup.domain.exception.*;
+import com.pragma.powerup.domain.exception.ConflictException;
+import com.pragma.powerup.domain.exception.ErrorMessage;
+import com.pragma.powerup.domain.exception.ForbiddenException;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -161,13 +163,13 @@ public class Order {
 
     public void isOwner(Long userId) {
         if (!this.idClient.equals(userId)) {
-            throw new ClientIsNotOrderOwnerException();
+            throw new ForbiddenException(ErrorMessage.CLIENT_NOT_ORDER_OWNER);
         }
     }
 
     public void assignToPreparation(Long idChef) {
         if (!this.status.equals(OrderStatus.PENDING)) {
-            throw new OrderNotInPendingStatusException();
+            throw new ConflictException(ErrorMessage.ORDER_NOT_PENDING, this.status.getDbValue());
         }
         this.idChef = idChef;
         this.status = OrderStatus.IN_PREPARATION;
@@ -175,10 +177,10 @@ public class Order {
 
     public void assignToReady(Integer securityPin, Long employeeId) {
         if (!this.status.equals(OrderStatus.IN_PREPARATION)) {
-            throw new OrderNotInPreparationStatusException();
+            throw new ConflictException(ErrorMessage.ORDER_NOT_IN_PREPARATION, this.status.getDbValue());
         }
         if (!Objects.equals(this.idChef, employeeId)) {
-            throw new EmployeeNotAssignedToOrderException();
+            throw new ForbiddenException(ErrorMessage.EMPLOYEE_NOT_ASSIGNED_TO_ORDER);
         }
         this.securityPin = securityPin;
         this.status = OrderStatus.READY;
@@ -186,17 +188,17 @@ public class Order {
 
     public void assignToDelivered(Integer securityPin) {
         if (this.status != OrderStatus.READY) {
-            throw new OrderNotInReadyStatusException();
+            throw new ConflictException(ErrorMessage.ORDER_NOT_READY, this.status.getDbValue());
         }
         if (!Objects.equals(this.securityPin, securityPin)) {
-            throw new OrderHasIncorrectPinException();
+            throw new ConflictException(ErrorMessage.ORDER_INCORRECT_PIN);
         }
         this.status = OrderStatus.DELIVERED;
     }
 
     public void assignToCanceled() {
         if (!this.status.equals(OrderStatus.PENDING)) {
-            throw new OrderCannotBeCanceledException();
+            throw new ConflictException(ErrorMessage.ORDER_CANNOT_BE_CANCELED);
         }
         this.status = OrderStatus.CANCELED;
     }
